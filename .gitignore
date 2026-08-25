@@ -1,0 +1,53 @@
+# Black Wings - repository safety ignores
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+secrets/
+
+# Node / frontend outputs
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Python / backend outputs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Logs and local runtime files
+*.log
+logs/
+tmp/
+temp/
+
+# OS/editor/assistant files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/
+.codex/
+.agents/
+.gemini/
+
+# Local Supabase/runtime outputs
+.supabase/
+
+

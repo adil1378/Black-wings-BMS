@@ -1,0 +1,15 @@
+{
+  "name": "black-wings",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI Business Operating System / Black Wings monorepo foundation.",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:web": "pnpm --filter @black-wings/web dev",
+    "build": "pnpm --filter @black-wings/web build",
+    "lint": "pnpm --filter @black-wings/web lint",
+    "test": "pnpm --filter @black-wings/web test",
+    "format": "pnpm --filter @black-wings/web format"
+  }
+}
