@@ -1,4 +1,4 @@
-﻿"""Authentication dependencies for FastAPI routes."""
+"""Authentication dependencies for FastAPI routes."""
 
 from uuid import UUID
 
@@ -32,8 +32,28 @@ def parse_authorization_header(authorization: str | None) -> str:
     return parts[1]
 
 
+def _get_expected_issuer(settings: Settings) -> str | None:
+    if settings.supabase_jwt_issuer:
+        return settings.supabase_jwt_issuer.rstrip("/")
+    if settings.supabase_url:
+        return f"{settings.supabase_url.rstrip('/')}/auth/v1"
+    return None
+
+
 def _issuer_kwargs(settings: Settings) -> dict[str, str]:
+    expected_issuer = _get_expected_issuer(settings)
+    if expected_issuer:
+        return {"issuer": expected_issuer}
     return {}
+
+
+def _get_decode_options(settings: Settings) -> dict[str, object]:
+    expected_issuer = _get_expected_issuer(settings)
+    return {
+        "require": ["exp", "sub"],
+        "verify_aud": False,
+        "verify_iss": bool(expected_issuer),
+    }
 
 
 def _token_looks_like_jwt(token: str) -> bool:
@@ -117,7 +137,7 @@ def _decode_with_local_secret(token: str, settings: Settings) -> dict[str, objec
         token,
         settings.supabase_jwt_secret.get_secret_value(),
         algorithms=["HS256"],
-        options=JWT_DECODE_OPTIONS,
+        options=_get_decode_options(settings),
         **_issuer_kwargs(settings),
     )
 
@@ -152,7 +172,7 @@ def _decode_with_jwks_url(
         token,
         signing_key.key,
         algorithms=["RS256", "ES256"],
-        options=JWT_DECODE_OPTIONS,
+        options=_get_decode_options(settings),
         **_issuer_kwargs(settings),
     )
 

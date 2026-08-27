@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 from uuid import uuid4
 
 import jwt
@@ -83,6 +83,7 @@ def test_validate_jwt_accepts_supabase_token_with_audience_claim():
         {
             "sub": str(auth_user_id),
             "aud": "authenticated",
+            "iss": "https://issuer.example/auth/v1",
             "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
         },
         secret,
@@ -91,13 +92,68 @@ def test_validate_jwt_accepts_supabase_token_with_audience_claim():
 
     context = auth_dependency.validate_jwt(
         token,
-        Settings(SUPABASE_JWT_SECRET=secret),
+        Settings(
+            SUPABASE_JWT_SECRET=secret,
+            SUPABASE_JWT_ISSUER="https://issuer.example/auth/v1",
+        ),
     )
 
     assert context.auth_user_id == auth_user_id
 
 
-def test_validate_jwt_accepts_valid_token_with_unmatched_issuer_claim():
+def test_validate_jwt_local_development_without_issuer_succeeds():
+    auth_user_id = uuid4()
+    secret = "test-secret-placeholder-with-safe-length"
+    token = jwt.encode(
+        {
+            "sub": str(auth_user_id),
+            "aud": "authenticated",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        secret,
+        algorithm="HS256",
+    )
+
+    context = auth_dependency.validate_jwt(
+        token,
+        Settings(
+            SUPABASE_JWT_SECRET=secret,
+            SUPABASE_URL="",
+            SUPABASE_JWT_ISSUER="",
+        ),
+    )
+
+    assert context.auth_user_id == auth_user_id
+
+
+def test_validate_jwt_rejects_unmatched_issuer_claim():
+    auth_user_id = uuid4()
+    secret = "test-secret-placeholder-with-safe-length"
+    token = jwt.encode(
+        {
+            "sub": str(auth_user_id),
+            "aud": "authenticated",
+            "iss": "https://issuer.example/auth/v1",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        secret,
+        algorithm="HS256",
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        auth_dependency.validate_jwt(
+            token,
+            Settings(
+                SUPABASE_JWT_SECRET=secret,
+                SUPABASE_JWT_ISSUER="https://different-issuer.example/auth/v1",
+            ),
+        )
+
+    assert exc.value.status_code == 401
+    assert exc.value.detail == "Invalid authentication token."
+
+
+def test_validate_jwt_accepts_matching_issuer_claim():
     auth_user_id = uuid4()
     secret = "test-secret-placeholder-with-safe-length"
     token = jwt.encode(
@@ -115,7 +171,7 @@ def test_validate_jwt_accepts_valid_token_with_unmatched_issuer_claim():
         token,
         Settings(
             SUPABASE_JWT_SECRET=secret,
-            SUPABASE_JWT_ISSUER="https://different-issuer.example/auth/v1",
+            SUPABASE_JWT_ISSUER="https://issuer.example/auth/v1",
         ),
     )
 
@@ -177,6 +233,7 @@ def test_safe_auth_diagnostics_classifies_valid_token_success():
         {
             "sub": str(auth_user_id),
             "aud": "authenticated",
+            "iss": "https://issuer.example/auth/v1",
             "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
         },
         secret,
@@ -185,7 +242,10 @@ def test_safe_auth_diagnostics_classifies_valid_token_success():
 
     diagnostics = auth_dependency.get_safe_auth_diagnostics(
         f"Bearer {token}",
-        Settings(SUPABASE_JWT_SECRET=secret),
+        Settings(
+            SUPABASE_JWT_SECRET=secret,
+            SUPABASE_JWT_ISSUER="https://issuer.example/auth/v1",
+        ),
     )
 
     assert diagnostics == {
